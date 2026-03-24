@@ -1,4 +1,5 @@
 import requests
+from requests.exceptions import ConnectionError, HTTPError, RequestException,Timeout
 import argparse
 import re
 import nltk
@@ -22,10 +23,20 @@ def cleanbook(book_id:str):
 
     url = f'https://www.gutenberg.org/cache/epub/{book_id}/pg{book_id}'
 
-    reponse = requests.get(url=url)
-    reponse.raise_for_status()
+    try:
+        reponse = requests.get(url)
+        reponse.raise_for_status()
 
-    text = reponse.text
+        text = reponse.text
+    except ConnectionError as erreur:
+        print(f'Connection error: {erreur}')
+    except HTTPError as erreur:
+        print(f'HTTP Error: {erreur.response.status_code}')
+    except RequestException as erreur:
+        print(f'Requests exception error: {erreur}')
+    except Timeout as erreur:
+        print(f'Timeout over: {erreur}')
+
 
     start = re.search(r'\*\*\* START OF .*?\*\*\*',text)
     if start:
@@ -182,6 +193,74 @@ def summarize(text:str):
 
     return ' '.join(phrases_resumees)
 
+@mem.cache
+def similar(id):
+    livres = {
+    11: "Alice's Adventures in Wonderland",
+    12: "Through the Looking-Glass",
+    16: "Peter Pan",
+    55: "The Wonderful Wizard of Oz",
+    113: "The Secret Garden",
+    120: "Treasure Island",
+    236: "The Jungle Book",
+    108: "The Return of Sherlock Holmes",
+    834: "The Memoirs of Sherlock Holmes",
+    863: "The Mysterious Affair at Styles",
+    1661: "The Adventures of Sherlock Holmes",
+    61262: "Poirot Investigates",
+    69087: "The murder of Roger Ackroyd",
+    70114: "The Big Four",
+    35: "The Time Machine",
+    36: "The War of the Worlds",
+    84: "Frankenstein; Or, The Modern Prometheus",
+    159: "The island of Doctor Moreau",
+    164: "Twenty Thousand Leagues under the Sea",
+    345: "Dracula"
+    }
+    if id not in livres.keys():
+        return f'ID n°{id} n\'est pas dans les livres sélectionnés {livres}'
+    dictionnaire = {}
+    for i in livres.keys():
+        texte = cleanbook(i)
+        
+        dictionnaire[i] = texte
+
+    model = TfidfVectorizer(stop_words='english')
+
+    X = model.fit_transform(dictionnaire.values())
+
+    liste_ids = list(dictionnaire.keys())
+    index_id = liste_ids.index(id)
+
+    vecteur_ref = X[index_id]
+
+    similarité = cosine_similarity(vecteur_ref,X).flatten()
+
+    resultat = sorted(
+        zip(dictionnaire.keys(),similarité),
+        key= lambda x: x[1],
+        reverse=True)
+    
+    resultat = resultat[1:]
+
+    resultat = [x for x in resultat if x[0] != id]
+
+    return [livres[x[0]] for x in resultat[:5]]
+
+
+
+
+
+
+
+
+
+        
+
+        
+        
+
+
     
     
         
@@ -242,6 +321,7 @@ if __name__ == '__main__':
     parser.add_argument('--topics',action='store_true',help='Afficher les sujets abordés par le livre')
     parser.add_argument('--entities',action='store_true',help='Afficher les personnages et les lieux evoqué dans le film')
     parser.add_argument('--summarize',action='store_true',help='Phrase résumant le mieu le livre')
+    parser.add_argument('--similar',type=int,help='Entrez l\'id du livre pour trouver des livres similaires')
 
     arg = parser.parse_args()
     texte = cleanbook(arg.id)
@@ -260,5 +340,9 @@ if __name__ == '__main__':
     if arg.summarize:
         print('\nSUMMARIZE\n')
         pprint(summarize(texte))
+    
+    if arg.similar:
+        print('\nSIMILAR:')
+        pprint(similar(arg.similar))
     if not arg.id:
         parser.print_help()
