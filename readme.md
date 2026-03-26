@@ -19,8 +19,8 @@ Assurez-vous d'avoir Python 3.8+ installé sur votre machine.
 
 1. **Cloner le dépôt :**
 ```bash
-    git clone <URL_DU_DEPOT>
-    cd <NOM_DU_DOSSIER>
+    git clone git@github.com:amd1-7/ALICE-IN-WORDERLAND-Bookworm-NLP-Engine-.git
+    cd ALICE-IN-WORDERLAND-Bookworm-NLP-Engine-.git
 ```
 
 2. **Installer les dépendances :**
