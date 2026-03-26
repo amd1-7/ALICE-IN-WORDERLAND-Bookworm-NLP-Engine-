@@ -14,7 +14,7 @@ from sklearn.decomposition import NMF
 from sklearn.metrics.pairwise import cosine_similarity
 from pprint import pprint
 import spacy
-
+import json
 cache = './cache'
 mem = Memory(cache,verbose=0)
 
@@ -95,7 +95,9 @@ def anayze_lexicon(text:str):
     return resultat
 
 def extract_topics(texte:str):
-    texte = texte.split('Chapter')
+    texte = re.split(r'(?i)\b(?:chapter|part|book|adventure)\s+[ivxlcdm0-9]+', texte)
+
+    texte = [s.strip() for s in texte if len(s.strip()) > 500]
     
     nb_docs = len(texte)
     
@@ -125,11 +127,11 @@ def extract_topics(texte:str):
     resultat = {}
 
     for i,poids_mots in enumerate(modelAllocation.components_):
-        indice_top_mots = poids_mots.argsort()[-5:][::-1]
+        indice_top_mots = poids_mots.argsort()[-10:][::-1]
 
         top_mots = [mot_vocabulaire[index] for index in indice_top_mots]
 
-        resultat[f'SUJET N°{i+1}'] = top_mots
+        resultat[i+1] = top_mots
     
     return resultat
 
@@ -247,6 +249,60 @@ def similar(id):
 
     return [livres[x[0]] for x in resultat[:5]]
 
+def get_metadata(book_id):
+    categories = {
+        11: "Children/Young Adult", 12: "Children / Young Adult", 16: "Children / Young Adult",
+        55: "Children / Young Adult", 113: "Children / Young Adult", 120: "Children / Young Adult",
+        236: "Children / Young Adult", 108: "Crime, Mystery & Thriller", 834: "Crime, Mystery & Thriller",
+        863: "Crime, Mystery & Thriller", 1661: "Crime, Mystery & Thriller", 61262: "Crime, Mystery & Thriller",
+        69087: "Crime, Mystery & Thriller", 70114: "Crime, Mystery & Thriller", 35: "Science-Fiction & Fantasy",
+        36: "Science-Fiction & Fantasy", 84: "Science-Fiction & Fantasy", 159: "Science-Fiction & Fantasy",
+        164: "Science-Fiction & Fantasy", 345: "Science-Fiction & Fantasy"
+    }
+    
+    url = f'https://www.gutenberg.org/cache/epub/{book_id}/pg{book_id}'
+    try:
+        reponse = requests.get(url)
+        reponse.raise_for_status()
+        text_brut = reponse.text
+        
+        auteur_match = re.search(r'Author:\s*(.+)', text_brut, re.IGNORECASE)
+        auteur = auteur_match.group(1).strip() if auteur_match else "Unknown"
+        
+    except RequestException:
+        auteur = "Unknown"
+        
+    categorie = categories.get(book_id, "Unknown")
+    
+    return {"id": str(book_id), "authors": auteur, "bookshelves": categorie}
+
+
+@mem.cache
+def create_card(book_id):
+    print(f"Génération de la carte pour l'ID {book_id} en cours (calculs lourds)...")
+    
+    metadata = get_metadata(book_id)
+    texte = cleanbook(book_id)
+    
+    if not texte:
+        return {"error": f"Impossible de traiter le texte pour l'ID {book_id}."}
+        
+    card = {
+        "info": metadata,
+        "lexdiv": anayze_lexicon(texte),
+        "topics": extract_topics(texte),
+        "entities": extract_entities(texte),
+        "summary": summarize(texte),
+        "similar": similar(book_id)
+    }
+    
+    return card
+@mem.cache
+def export(id):
+    data = create_card(id)
+
+    with open(f'book_card_{id}.json','w') as file:
+        json.dump(data,file,indent=4)
 
 
 
@@ -314,35 +370,52 @@ def similar(id):
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='Analyse de livre provenant de l\'organisation Gutenberg')
+    parser = argparse.ArgumentParser(description="Moteur NLP pour Through the Looking-Glass")
 
-    parser.add_argument('id',type=int,default=0,help='Entrez l\'id du livre.')
-    parser.add_argument('--lexdiv',action='store_true',help='Afficher les statistiques de la diversité lexicale')
-    parser.add_argument('--topics',action='store_true',help='Afficher les sujets abordés par le livre')
-    parser.add_argument('--entities',action='store_true',help='Afficher les personnages et les lieux evoqué dans le film')
-    parser.add_argument('--summarize',action='store_true',help='Phrase résumant le mieu le livre')
-    parser.add_argument('--similar',type=int,help='Entrez l\'id du livre pour trouver des livres similaires')
+    parser.add_argument('--lexdiv', type=int, metavar='ID', help='Affiche les statistiques de diversité lexicale du livre')
+    parser.add_argument('--topics', type=int, metavar='ID', help='Affiche les sujets principaux du livre')
+    parser.add_argument('--entities', type=int, metavar='ID', help='Affiche les personnages et lieux du livre')
+    parser.add_argument('--summarize', type=int, metavar='ID', help='Affiche un résumé du livre')
+    parser.add_argument('--similar', type=int, metavar='ID', help='Affiche 5 livres similaires')
+    parser.add_argument('--card', type=int, metavar='ID', help='Génère la fiche métadonnées complète du livre')
+    parser.add_argument('--export', type=int, metavar='ID', help='Export la fiche métadonnées complète du livre en json')
 
-    arg = parser.parse_args()
-    texte = cleanbook(arg.id)
-    
-    if arg.lexdiv:
-        print('Analyse Lexicale:\n')
-        pprint(anayze_lexicon(texte))
-    
-    if arg.topics:
-        print('\nSUJETS:\n',)
-        pprint(extract_topics(texte))
+    args = parser.parse_args()
 
-    if arg.entities:
-        print('\nENTITÉS:\n')
-        pprint(extract_entities(texte))
-    if arg.summarize:
-        print('\nSUMMARIZE\n')
-        pprint(summarize(texte))
-    
-    if arg.similar:
-        print('\nSIMILAR:')
-        pprint(similar(arg.similar))
-    if not arg.id:
+    if not any(vars(args).values()):
         parser.print_help()
+    else:
+        if args.lexdiv:
+            print('\n--- Diversité Lexicale ---')
+            texte = cleanbook(args.lexdiv)
+            pprint(anayze_lexicon(texte))
+            
+        if args.topics:
+            print('\n--- Sujets ---')
+            texte = cleanbook(args.topics)
+            pprint(extract_topics(texte))
+            
+        if args.entities:
+            print('\n--- Entités ---')
+            texte = cleanbook(args.entities)
+            pprint(extract_entities(texte))
+            
+        if args.summarize:
+            print('\n--- Résumé ---')
+            texte = cleanbook(args.summarize)
+            print(summarize(texte))
+            
+        if args.similar:
+            print('\n--- Livres Similaires ---')
+            pprint(similar(args.similar))
+            
+        if args.card:
+            print('\n--- Fiche Récapitulative ---')
+            fiche = create_card(args.card)
+            pprint(fiche, sort_dicts=False)
+        
+        if args.export:
+            print('\n--- Exportation de la card en cours ---')
+            export(args.export)
+            print('\n--- Exportation de la card terminée ---')
+
