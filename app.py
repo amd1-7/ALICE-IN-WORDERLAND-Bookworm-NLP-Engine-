@@ -4,7 +4,7 @@ import re
 from bookworm import create_card
 
 st.set_page_config(layout="wide")
-st.title('📚 Librairie Fondation Gutenberg')
+st.title(' Librairie Fondation Gutenberg')
 
 @st.cache_data
 def recuperer_livres(nb_livres):
@@ -82,7 +82,6 @@ if bouton:
             st.subheader("Extraction des Sujets (NMF)")
             for topic_id, mots in données['topics'].items():
                 with st.expander(f"Sujet {topic_id}"):
-                    # Affichage des mots sous forme de tags/badges
                     st.write(" • ".join(mots))
                     
         with tab4:
