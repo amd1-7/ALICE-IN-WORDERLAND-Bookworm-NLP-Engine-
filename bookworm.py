@@ -3,6 +3,8 @@ from requests.exceptions import ConnectionError, HTTPError, RequestException,Tim
 import argparse
 import re
 import nltk
+import matplotlib.pyplot as plt
+from wordcloud import WordCloud
 from joblib import Memory
 from nltk import word_tokenize,sent_tokenize
 from nltk.corpus import stopwords
@@ -15,6 +17,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 from pprint import pprint
 import spacy
 import json
+
 cache = './cache'
 mem = Memory(cache,verbose=0)
 
@@ -48,6 +51,7 @@ def cleanbook(book_id:str):
     
     return text.strip()
 
+@mem.cache
 def anayze_lexicon(text:str):
     decoupe = word_tokenize(text)
     clean = []
@@ -94,6 +98,7 @@ def anayze_lexicon(text:str):
             }
     return resultat
 
+@mem.cache
 def extract_topics(texte:str):
     texte = re.split(r'(?i)\b(?:chapter|part|book|adventure)\s+[ivxlcdm0-9]+', texte)
 
@@ -139,6 +144,7 @@ def decoupe(texte:str):
         for i in range(0,len(texte),10000):
             yield texte[i:i + 10000]
 
+@mem.cache
 def extract_entities(text:str):
     generateur_blocs = decoupe(text)
     nlp = spacy.load('en_core_web_sm')
@@ -172,6 +178,7 @@ def extract_entities(text:str):
     
     return resultat
 
+@mem.cache
 def summarize(text:str):
     texte = re.sub(r'[\r\n\t]+', ' ', text)
     phrases = [p.strip() for p in sent_tokenize(text=texte) if len(p.strip()) > 10]
@@ -242,8 +249,6 @@ def similar(id):
         zip(dictionnaire.keys(),similarité),
         key= lambda x: x[1],
         reverse=True)
-    
-    resultat = resultat[1:]
 
     resultat = [x for x in resultat if x[0] != id]
 
@@ -297,12 +302,26 @@ def create_card(book_id):
     }
     
     return card
-@mem.cache
+
 def export(id):
     data = create_card(id)
 
     with open(f'book_card_{id}.json','w') as file:
         json.dump(data,file,indent=4)
+
+def cloud(id):
+    texte = cleanbook(id)
+    nltk.download('stopwords', quiet=True)
+    stop_words = stopwords.words('english')
+
+    nuage = WordCloud(stopwords=stop_words)
+    nuage.generate(texte)
+
+    plt.imshow(nuage)
+    plt.axis('off')
+    plt.savefig(f'wordcloud_book_{id}.png')
+
+
 
 
 
@@ -372,13 +391,14 @@ def export(id):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Moteur NLP pour Through the Looking-Glass")
 
-    parser.add_argument('--lexdiv', type=int, metavar='ID', help='Affiche les statistiques de diversité lexicale du livre')
-    parser.add_argument('--topics', type=int, metavar='ID', help='Affiche les sujets principaux du livre')
-    parser.add_argument('--entities', type=int, metavar='ID', help='Affiche les personnages et lieux du livre')
-    parser.add_argument('--summarize', type=int, metavar='ID', help='Affiche un résumé du livre')
-    parser.add_argument('--similar', type=int, metavar='ID', help='Affiche 5 livres similaires')
-    parser.add_argument('--card', type=int, metavar='ID', help='Génère la fiche métadonnées complète du livre')
-    parser.add_argument('--export', type=int, metavar='ID', help='Export la fiche métadonnées complète du livre en json')
+    parser.add_argument('--lexdiv', type=int, metavar=' <ID>', help='Affiche les statistiques de diversité lexicale du livre')
+    parser.add_argument('--topics', type=int, metavar=' <ID>', help='Affiche les sujets principaux du livre')
+    parser.add_argument('--entities', type=int, metavar=' <ID>', help='Affiche les personnages et lieux du livre')
+    parser.add_argument('--summarize', type=int, metavar=' <ID>', help='Affiche un résumé du livre')
+    parser.add_argument('--similar', type=int, metavar=' <ID>', help='Affiche 5 livres similaires')
+    parser.add_argument('--card', type=int, metavar=' <ID>', help='Génère la fiche métadonnées complète du livre')
+    parser.add_argument('--export', type=int, metavar=' <ID>', help='Export la fiche métadonnées complète du livre en json')
+    parser.add_argument('--wordcloud', type=int, metavar=' <ID>', help='Gérère un fichier PNG contenant les mots les plus utiliser du livre')
 
     args = parser.parse_args()
 
@@ -414,8 +434,13 @@ if __name__ == '__main__':
             fiche = create_card(args.card)
             pprint(fiche, sort_dicts=False)
         
+        if args.wordcloud:
+            print('\n--- Création du wordcloud en cours ---')
+            cloud(args.wordcloud)
+            print('\n--- Création du wordcloud terminée ---')
+            
+        
         if args.export:
             print('\n--- Exportation de la card en cours ---')
             export(args.export)
             print('\n--- Exportation de la card terminée ---')
-
