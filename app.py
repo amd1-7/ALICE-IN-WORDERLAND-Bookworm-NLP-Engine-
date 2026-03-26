@@ -6,28 +6,31 @@ from bookworm import create_card
 st.set_page_config(layout="wide")
 st.title(' Librairie Fondation Gutenberg')
 
-@st.cache_data
-def recuperer_livres(nb_livres):
-    liste_livres = []
-    entetes = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
-    
-    for i in range(1, nb_livres + 1):
-        url = f'https://www.gutenberg.org/cache/epub/{i}/pg{i}.txt'
-        try:
-            reponse = requests.get(url, timeout=3, headers=entetes)
-            if reponse.status_code == 200:
-                title_match = re.search(r'Title:\s*(.+)', reponse.text, re.IGNORECASE)
-                title = title_match.group(1).strip() if title_match else f"Livre #{i}"
-                liste_livres.append((i, title))
-        except Exception:
-            continue
-    if not liste_livres:
-        return [], []
-        
-    ids, titres = zip(*liste_livres)
-    return list(ids), list(titres)
+livres = {
+    11: "Alice's Adventures in Wonderland",
+    12: "Through the Looking-Glass",
+    16: "Peter Pan",
+    55: "The Wonderful Wizard of Oz",
+    113: "The Secret Garden",
+    120: "Treasure Island",
+    236: "The Jungle Book",
+    108: "The Return of Sherlock Holmes",
+    834: "The Memoirs of Sherlock Holmes",
+    863: "The Mysterious Affair at Styles",
+    1661: "The Adventures of Sherlock Holmes",
+    61262: "Poirot Investigates",
+    69087: "The murder of Roger Ackroyd",
+    70114: "The Big Four",
+    35: "The Time Machine",
+    36: "The War of the Worlds",
+    84: "Frankenstein; Or, The Modern Prometheus",
+    159: "The island of Doctor Moreau",
+    164: "Twenty Thousand Leagues under the Sea",
+    345: "Dracula"
+    }
 
-ids, titres = recuperer_livres(11)
+titres = [x for y,x in livres.items()]
+ids = [y for y,x in livres.items()]
 
 st.sidebar.header("Navigation")
 if titres:
