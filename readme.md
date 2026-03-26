@@ -18,16 +18,19 @@ L'outil génère des "fiches de lecture" automatisées (Book Cards) permettant d
 Assurez-vous d'avoir Python 3.8+ installé sur votre machine.
 
 1. **Cloner le dépôt :**
-    
+```bash
     git clone <URL_DU_DEPOT>
     cd <NOM_DU_DOSSIER>
+```
 
 2. **Installer les dépendances :**
    Il est recommandé d'utiliser un environnement virtuel.
     pip install requests nltk matplotlib wordcloud joblib scikit-learn networkx spacy
 
 3. **Télécharger les modèles linguistiques requis :**
-    python -m spacy download en_core_web_sm
+   ```bash
+   python -m spacy download en_core_web_sm
+   ```
 
 ## Utilisation
 Le script fonctionne via des arguments en ligne de commande. Vous devez fournir le flag de l'opération souhaitée suivi de l'ID du livre Gutenberg.
@@ -35,19 +38,29 @@ Le script fonctionne via des arguments en ligne de commande. Vous devez fournir 
 **Exemples d'utilisation :**
 
 * Afficher les statistiques de diversité lexicale du livre n°11 :
+    ```bash
     python bookworm.py --lexdiv 11
+    ```
 
 * Extraire les sujets principaux du livre n°108 :
+    ```bash
     python bookworm.py --topics 108
+    ```
 
 * Générer la fiche récapitulative complète (Book Card) pour le livre n°345 :
+    ```bash
     python bookworm.py --card 345
+    ```
 
 * Exporter la fiche complète au format JSON pour un usage multiplateforme :
+    ```bash
     python bookworm.py --export 164
+    ```
 
 * Générer un nuage de mots sous forme d'image PNG pour le livre n°12 :
+    ```bash
     python bookworm.py --wordcloud 12
+    ```
 
 ## Avertissement sur le Cache
 Le système utilise joblib.Memory pour stocker les résultats des requêtes réseau et des calculs lourds dans un dossier local ./cache. Lors de la toute première exécution d'une commande sur un ID spécifique, le temps de traitement sera long. Les exécutions suivantes sur le même ID seront instantanées.
