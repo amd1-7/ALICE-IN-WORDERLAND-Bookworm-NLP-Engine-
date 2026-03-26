@@ -124,7 +124,7 @@ def extract_topics(texte:str):
     modelvectorisation = TfidfVectorizer(stop_words=stop_words,min_df=n_df,max_df=m_df,token_pattern=r'(?u)\b[a-zA-Z]{4,}\b')
     vecteur_fit = modelvectorisation.fit_transform(texte)
 
-    modelAllocation = NMF(n_components=2, max_iter=200,random_state=17)
+    modelAllocation = NMF(n_components=4, max_iter=200,random_state=17)
     modelAllocation.fit(vecteur_fit)
 
     mot_vocabulaire = modelvectorisation.get_feature_names_out()
