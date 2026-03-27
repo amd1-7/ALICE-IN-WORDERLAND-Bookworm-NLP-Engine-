@@ -25,9 +25,11 @@ Assurez-vous d'avoir Python 3.8+ installé sur votre machine.
 
 2. **Installer les dépendances :**
    Il est recommandé d'utiliser un environnement virtuel.
+   ```bash
     pip install requests nltk matplotlib wordcloud joblib scikit-learn networkx spacy
+   ```
 
-3. **Télécharger les modèles linguistiques requis :**
+4. **Télécharger les modèles linguistiques requis :**
    ```bash
    python -m spacy download en_core_web_sm
    ```
